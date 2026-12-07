@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# House Construction Expense Tracker
 
-## Getting Started
+A PWA for a family to record and track every expense of building a house: shared projects,
+roles, budgets, vendors, receipts, reports (Excel/PDF), and offline entry with automatic sync.
+Built from `../plan.md`.
 
-First, run the development server:
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local      # then set AUTH_SECRET (npx auth secret)
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Needs MongoDB: local (`mongodb://127.0.0.1:27017/house-expenses`) or an Atlas URI in `MONGODB_URI`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Optional:
+- **Google login**: set `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET`. The button only appears when they are set.
+- **Receipt uploads**: set the three `CLOUDINARY_*` keys. Without them, attaching a receipt shows a "not set up" message; everything else works.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The service worker is disabled in `next dev`. To try offline mode and installation, run `npm run build && npm start`.
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| | |
+|---|---|
+| `npm run dev` / `build` / `start` | Next.js |
+| `npm test` | Vitest unit tests (money maths, roles, validation) |
+| `npm run lint` | ESLint |
+| `npm run icons` | Regenerate PWA icons |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `app/api/**`: route handlers. Each one checks: logged in → member of the project → role allows the action.
+- `lib/services/`: expense queries, stats aggregation, reports. `lib/export/`: Excel and PDF.
+- `lib/money.ts`: amounts are integer **paise** everywhere. Convert only at input and display.
+- `lib/permissions.ts`: role rules shared by server (enforced) and UI (hides buttons).
+- `lib/offline/`: IndexedDB queue. `components/sync-manager.tsx` uploads it to `/expenses/sync`; sync is idempotent on `clientId`.
+- `app/sw.ts`: Serwist service worker (app shell plus network-first cache of API GETs).
 
-## Deploy on Vercel
+## Notes / limits
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Invites are share links (WhatsApp/SMS/email). No email service is wired up.
+- The rate limiter is in-memory, per server instance. Use Redis (e.g. Upstash) if you need a global limit on Vercel.
+- The PDF uses "Rs." because the built-in PDF fonts have no ₹ glyph. Excel and the app use ₹.
+- Logging out clears cached data and unsynced offline expenses from the device. The app warns first if any are unsynced.
