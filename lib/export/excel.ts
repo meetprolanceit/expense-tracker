@@ -75,5 +75,54 @@ export async function reportToXlsx(r: ReportData): Promise<Buffer> {
   const pendingRow = sum.addRow({ name: "Pending to pay", amount: (r.total - r.paid) / 100 });
   pendingRow.getCell(3).numFmt = INR_FORMAT;
 
+  if (r.income) {
+    const inc = r.income;
+    const money = (row: ExcelJS.Row, ...cols: number[]) => cols.forEach((c) => (row.getCell(c).numFmt = INR_FORMAT));
+
+    sum.addRow({});
+    const h = sum.addRow({ name: "Money received" });
+    h.font = { bold: true };
+    money(sum.addRow({ name: "Received", amount: inc.received / 100 }), 3);
+    money(sum.addRow({ name: "Pending / not cleared", amount: inc.pending / 100 }), 3);
+    const bal = sum.addRow({ name: "Received − paid on expenses", amount: (inc.received - r.paid) / 100 });
+    bal.font = { bold: true };
+    money(bal, 3);
+
+    const ws2 = wb.addWorksheet("Money received", { views: [{ state: "frozen", ySplit: 1 }] });
+    const cols = [
+      ["Date", 12], ["Title", 28], ["From", 24], ["Type", 20], ["Mode", 13], ["Cheque no.", 13],
+      ["Reference", 18], ["Status", 20], ["Received by", 16], ["Amount", 16], ["Notes", 30],
+    ] as const;
+    cols.forEach(([label, w], i) => {
+      const cell = ws2.getRow(1).getCell(i + 1);
+      cell.value = label;
+      cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF16A34A" } };
+      ws2.getColumn(i + 1).width = w;
+    });
+    for (const x of inc.rows) {
+      const row = ws2.addRow([x.date, x.title, x.source, x.sourceType, x.mode, x.chequeNumber, x.reference, x.status, x.receivedBy, x.amount / 100, x.notes]);
+      row.getCell(1).numFmt = "dd-mmm-yyyy";
+      money(row, 10);
+    }
+    const t = ws2.addRow(["", "", "", "", "", "", "", "", "Received", inc.received / 100]);
+    t.font = { bold: true };
+    money(t, 10);
+
+    const ws3 = wb.addWorksheet("Received by person");
+    ws3.columns = [
+      { header: "From", key: "name", width: 28 },
+      { header: "Type", key: "type", width: 22 },
+      { header: "Entries", key: "count", width: 10 },
+      { header: "Received", key: "received", width: 18 },
+      { header: "Pending", key: "pending", width: 18 },
+    ];
+    ws3.getRow(1).font = { bold: true };
+    for (const s of inc.bySource) money(ws3.addRow({ ...s, received: s.received / 100, pending: s.pending / 100 }), 4, 5);
+    const g = ws3.addRow({ name: "Total", received: inc.received / 100, pending: inc.pending / 100 });
+    g.font = { bold: true };
+    money(g, 4, 5);
+  }
+
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

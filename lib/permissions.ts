@@ -8,8 +8,11 @@ import type { Role } from "./constants";
 export type ProjectAction =
   | "view"
   | "createExpense"
+  | "createIncome"
   | "manageVendors"
   | "deleteVendor"
+  | "manageSources" // people & loans that money is received from
+  | "deleteSource"
   | "manageProject" // budget, categories, project details
   | "manageMembers"
   | "deleteProject";
@@ -17,6 +20,9 @@ export type ProjectAction =
 const RULES: Record<ProjectAction, Role[]> = {
   view: ["owner", "editor", "viewer"],
   createExpense: ["owner", "editor"],
+  createIncome: ["owner", "editor"],
+  manageSources: ["owner", "editor"],
+  deleteSource: ["owner"],
   manageVendors: ["owner", "editor"],
   deleteVendor: ["owner"],
   manageProject: ["owner"],
@@ -29,7 +35,7 @@ export function can(role: Role | null | undefined, action: ProjectAction): boole
   return RULES[action].includes(role);
 }
 
-/** Owners may edit or delete any expense; editors only the ones they created; viewers none. */
+/** Owners may edit or delete any expense or income entry; editors only the ones they created; viewers none. */
 export function canModifyExpense(
   role: Role | null | undefined,
   userId: string,

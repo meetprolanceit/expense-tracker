@@ -9,10 +9,18 @@ import { Button, Card, CardTitle, EmptyState, Skeleton } from "@/components/ui";
 import { BudgetBar } from "@/components/dashboard/budget-bar";
 import { CategoryDonut, MonthlyBar, RankedBars } from "@/components/dashboard/charts";
 import { ExpenseCard } from "@/components/expense/expense-card";
+import { MoneySummary } from "@/components/income/money-summary";
 import { useProject } from "@/lib/client/hooks";
 import { api } from "@/lib/client/api";
 import type { Activity, StatsResponse } from "@/lib/client/types";
 import { formatMoney, percentUsed } from "@/lib/money";
+
+const ENTITY_LABEL: Record<string, string> = { income: "money received", source: "person / loan", member: "" };
+const ACTION_LABEL: Record<string, string> = { created: "added", role_changed: "changed role of" };
+/** e.g. "added money received", "deleted expense", "joined". */
+function activityText(action: string, entity: string) {
+  return `${ACTION_LABEL[action] ?? action.replace("_", " ")} ${ENTITY_LABEL[entity] ?? entity}`.trim();
+}
 
 function Stat({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
   return (
@@ -70,6 +78,7 @@ export default function DashboardPage({ params }: { params: Promise<{ projectId:
             </Link>
           )}
         </EmptyState>
+        <MoneySummary projectId={projectId} />
       </div>
     );
   }
@@ -111,7 +120,9 @@ export default function DashboardPage({ params }: { params: Promise<{ projectId:
         )
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <MoneySummary projectId={projectId} />
+
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
           <CardTitle>Spending by category</CardTitle>
           <CategoryDonut data={s.byCategory} />
@@ -148,7 +159,7 @@ export default function DashboardPage({ params }: { params: Promise<{ projectId:
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
           <CardTitle action={<Link href={`/p/${projectId}/expenses`} className="text-sm text-primary">See all</Link>}>Recent expenses</CardTitle>
           <div className="space-y-2">
@@ -163,7 +174,7 @@ export default function DashboardPage({ params }: { params: Promise<{ projectId:
             {activity.data?.map((a) => (
               <li key={a._id} className="flex justify-between gap-3">
                 <span>
-                  <span className="font-medium">{a.userName}</span> {a.action.replace("_", " ")} {a.entity === "member" ? "" : a.entity}
+                  <span className="font-medium">{a.userName}</span> {activityText(a.action, a.entity)}
                   {typeof a.meta?.label === "string" && <span className="text-muted-foreground"> · {a.meta.label}</span>}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">{formatDistanceToNow(new Date(a.createdAt), { addSuffix: true })}</span>

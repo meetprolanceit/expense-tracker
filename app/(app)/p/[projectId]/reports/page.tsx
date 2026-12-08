@@ -8,9 +8,9 @@ import { Button, Card, CardTitle, Skeleton } from "@/components/ui";
 import { ExpenseFilterFields, filtersToParams, type Filters } from "@/components/expense/expense-filters";
 import { useProject, useVendors } from "@/lib/client/hooks";
 import { api, qs } from "@/lib/client/api";
-import type { StatsResponse } from "@/lib/client/types";
+import type { IncomeStatsResponse, StatsResponse } from "@/lib/client/types";
 import { formatMoney } from "@/lib/money";
-import { PAYMENT_MODE_LABELS } from "@/lib/constants";
+import { PAYMENT_MODE_LABELS, SOURCE_TYPE_LABELS } from "@/lib/constants";
 
 function GroupTable({ title, rows, total }: { title: string; rows: { label: string; amount: number; extra?: string }[]; total: number }) {
   if (!rows.length) return null;
@@ -51,6 +51,13 @@ export default function ReportsPage({ params }: { params: Promise<{ projectId: s
   const { data: s, isLoading } = useQuery({
     queryKey: ["stats", projectId, "report", filters],
     queryFn: () => api<StatsResponse>(`/api/projects/${projectId}/stats${query || "?all=1"}`),
+  });
+
+  // Money received follows only the date range; the other filters are expense-specific.
+  const incRange = filtersToParams({ from: filters.from, to: filters.to });
+  const { data: inc } = useQuery({
+    queryKey: ["income-stats", projectId, "report", incRange],
+    queryFn: () => api<IncomeStatsResponse>(`/api/projects/${projectId}/income/stats${qs(incRange)}`),
   });
 
   const exportUrl = (fmt: "xlsx" | "pdf") => `/api/projects/${projectId}/export${qs({ ...filtersToParams(filters), format: fmt })}`;
@@ -128,6 +135,40 @@ export default function ReportsPage({ params }: { params: Promise<{ projectId: s
             />
           </div>
         </>
+      )}
+
+      {inc && inc.totals.count > 0 && (
+        <section className="space-y-4 break-before-page">
+          <h2 className="text-xl font-semibold">Money received</h2>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <Card>
+              <p className="text-sm text-muted-foreground">Received</p>
+              <p className="tabular text-xl font-semibold">{formatMoney(inc.totals.received)}</p>
+            </Card>
+            <Card>
+              <p className="text-sm text-muted-foreground">Pending / not cleared</p>
+              <p className="tabular text-xl font-semibold">{formatMoney(inc.totals.pending)}</p>
+            </Card>
+            <Card>
+              <p className="text-sm text-muted-foreground">Received − paid (this period)</p>
+              <p className="tabular text-xl font-semibold">{formatMoney(inc.totals.received - (s?.totals.paid ?? 0))}</p>
+            </Card>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <GroupTable
+              title="By person / loan"
+              total={inc.totals.received}
+              rows={inc.bySource.map((b) => ({ label: b.name, amount: b.received, extra: b.pending ? `${formatMoney(b.pending)} pending` : "" }))}
+            />
+            <GroupTable title="By type" total={inc.totals.received} rows={inc.byType.map((t) => ({ label: SOURCE_TYPE_LABELS[t.type], amount: t.received }))} />
+            <GroupTable title="Received by (family member)" total={inc.totals.received} rows={inc.byMember.map((m) => ({ label: m.name, amount: m.amount, extra: `${m.count}` }))} />
+            <GroupTable
+              title="By month"
+              total={inc.totals.received}
+              rows={[...inc.byMonth].reverse().map((m) => ({ label: format(new Date(`${m.month}-01T12:00:00`), "MMMM yyyy"), amount: m.amount }))}
+            />
+          </div>
+        </section>
       )}
     </div>
   );

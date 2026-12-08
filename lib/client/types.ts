@@ -1,4 +1,4 @@
-import type { ExpenseStatus, PaymentMode, Role, VendorType } from "@/lib/constants";
+import type { ExpenseStatus, IncomeStatus, PaymentMode, Role, SourceType, VendorType } from "@/lib/constants";
 
 export type Category = { _id: string; name: string; color: string; icon: string; isDefault: boolean };
 
@@ -89,4 +89,54 @@ export type Activity = {
   userName: string;
   meta: Record<string, unknown>;
   createdAt: string;
+};
+
+export type FundSource = {
+  _id: string;
+  name: string;
+  type: SourceType;
+  phone?: string;
+  relation?: string;
+  bankName?: string;
+  loanAccountNumber?: string;
+  sanctionedAmount: number;
+  interestRate?: number | null;
+  notes?: string;
+  received: number;
+  pending: number;
+  count: number;
+  lastDate?: string | null;
+};
+
+export type Income = {
+  _id: string;
+  projectId: string;
+  sourceId: string;
+  title: string;
+  amount: number;
+  date: string;
+  status: IncomeStatus;
+  mode: PaymentMode;
+  chequeNumber?: string;
+  bankName?: string;
+  reference?: string;
+  receivedBy: string;
+  attachments: Attachment[];
+  notes?: string;
+  createdBy: string;
+  clientId: string;
+  createdAt: string;
+  _pending?: boolean;
+};
+
+export type IncomeStatsResponse = {
+  totals: { received: number; pending: number; count: number };
+  paidOut: number;
+  balance: number;
+  bySource: { sourceId: string; name: string; type: SourceType; sanctioned: number; received: number; pending: number; count: number; lastDate: string }[];
+  byType: { type: SourceType; received: number; pending: number }[];
+  loans: { sourceId: string; name: string; bankName: string; sanctioned: number; disbursed: number; pending: number }[];
+  byMember: { userId: string; name: string; amount: number; count: number }[];
+  byMonth: { month: string; amount: number }[];
+  byMode: { mode: PaymentMode; amount: number }[];
 };

@@ -64,7 +64,7 @@ function ExpensesList({ projectId }: { projectId: string }) {
 
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
   const total = query.data?.pages[0]?.total;
-  const projectPending = pending.filter((p) => p.projectId === projectId);
+  const projectPending = pending.filter((p) => p.projectId === projectId && p.kind !== "income");
 
   // Group by calendar day
   const groups = useMemo(() => {

@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { api } from "./api";
-import type { ProjectBundle, Vendor } from "./types";
+import type { FundSource, ProjectBundle, Vendor } from "./types";
 import { can, canModifyExpense, type ProjectAction } from "@/lib/permissions";
 
 export function useProject(projectId: string) {
@@ -27,5 +27,12 @@ export function useVendors(projectId: string) {
   return useQuery({
     queryKey: ["vendors", projectId],
     queryFn: () => api<Vendor[]>(`/api/projects/${projectId}/vendors`),
+  });
+}
+
+export function useSources(projectId: string) {
+  return useQuery({
+    queryKey: ["sources", projectId],
+    queryFn: () => api<FundSource[]>(`/api/projects/${projectId}/sources`),
   });
 }

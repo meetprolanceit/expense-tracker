@@ -4,6 +4,7 @@
  * Small shadcn-style primitives (Tailwind only), kept in one file. Large touch targets by default.
  */
 import { forwardRef, useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 
 export function cn(...c: (string | false | null | undefined)[]) {
@@ -161,20 +162,29 @@ export function Dialog({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
+  if (!open || typeof document === "undefined") return null;
+  // Rendered into <body> so a form inside the dialog is never nested in a page form, and submit
+  // events are stopped here because React still bubbles them through portals to the page's form.
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onSubmit={(e) => e.stopPropagation()}
+    >
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
       <div className="relative max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-card p-5 pb-8 shadow-xl sm:max-w-lg sm:rounded-3xl sm:pb-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-full p-2 hover:bg-muted" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-muted" aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

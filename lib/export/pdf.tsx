@@ -106,12 +106,78 @@ function Report({ r }: { r: ReportData }) {
           <Text style={{ width: "14%", ...s.right, paddingHorizontal: 3 }}>{rs(r.total)}</Text>
         </View>
 
+        {r.income && <IncomeSection r={r} />}
+
         <View style={s.footer} fixed>
           <Text>{r.projectName}</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
       </Page>
     </Document>
+  );
+}
+
+function IncomeSection({ r }: { r: ReportData }) {
+  const inc = r.income!;
+  const cell = (w: string, right = false) => ({ width: w, paddingHorizontal: 3, ...(right ? s.right : {}) });
+  return (
+    <View break>
+      <Text style={s.h1}>Money received</Text>
+      <View style={s.cards}>
+        <View style={s.card}>
+          <Text style={s.cardLabel}>Received</Text>
+          <Text style={s.cardValue}>{rs(inc.received)}</Text>
+        </View>
+        <View style={s.card}>
+          <Text style={s.cardLabel}>Pending / not cleared</Text>
+          <Text style={s.cardValue}>{rs(inc.pending)}</Text>
+        </View>
+        <View style={s.card}>
+          <Text style={s.cardLabel}>Received − paid on expenses</Text>
+          <Text style={s.cardValue}>{rs(inc.received - r.paid)}</Text>
+        </View>
+      </View>
+
+      <Text style={s.h2}>By person / source</Text>
+      <View style={s.th}>
+        <Text style={cell("40%")}>From</Text>
+        <Text style={cell("24%")}>Type</Text>
+        <Text style={cell("18%", true)}>Received</Text>
+        <Text style={cell("18%", true)}>Pending</Text>
+      </View>
+      {inc.bySource.map((b) => (
+        <View style={s.tr} key={b.name} wrap={false}>
+          <Text style={cell("40%")}>{b.name}</Text>
+          <Text style={cell("24%")}>{b.type}</Text>
+          <Text style={cell("18%", true)}>{rs(b.received)}</Text>
+          <Text style={cell("18%", true)}>{b.pending ? rs(b.pending) : "—"}</Text>
+        </View>
+      ))}
+
+      <Text style={s.h2}>All entries</Text>
+      <View style={s.th} fixed>
+        <Text style={cell("12%")}>Date</Text>
+        <Text style={cell("26%")}>Title</Text>
+        <Text style={cell("20%")}>From</Text>
+        <Text style={cell("14%")}>Mode</Text>
+        <Text style={cell("12%")}>Status</Text>
+        <Text style={cell("16%", true)}>Amount</Text>
+      </View>
+      {inc.rows.map((x, i) => (
+        <View style={s.tr} key={i} wrap={false}>
+          <Text style={cell("12%")}>{d(x.date)}</Text>
+          <Text style={cell("26%")}>{x.title}</Text>
+          <Text style={cell("20%")}>{x.source}</Text>
+          <Text style={cell("14%")}>{x.mode}{x.chequeNumber ? ` #${x.chequeNumber}` : ""}</Text>
+          <Text style={cell("12%")}>{x.status.startsWith("Pending") ? "Pending" : "Received"}</Text>
+          <Text style={cell("16%", true)}>{rs(x.amount)}</Text>
+        </View>
+      ))}
+      <View style={s.total}>
+        <Text style={{ width: "84%", paddingLeft: 3 }}>Total received</Text>
+        <Text style={cell("16%", true)}>{rs(inc.received)}</Text>
+      </View>
+    </View>
   );
 }
 

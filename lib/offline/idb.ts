@@ -3,6 +3,8 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 export type PendingExpense = {
   clientId: string;
   projectId: string;
+  /** What was saved offline. Missing on items queued by older versions, which were all expenses. */
+  kind?: "expense" | "income";
   payload: Record<string, unknown>; // body for POST /expenses (amounts in paise)
   createdAt: number;
   attempts: number;

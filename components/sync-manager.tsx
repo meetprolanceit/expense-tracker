@@ -26,11 +26,14 @@ export function SyncManager({ children }: { children: ReactNode }) {
     try {
       const r = await syncAll();
       if (r.synced) {
-        toast.success(`${r.synced} offline expense${r.synced > 1 ? "s" : ""} synced`);
+        toast.success(`${r.synced} offline entr${r.synced > 1 ? "ies" : "y"} synced`);
         for (const p of r.projects) {
           qc.invalidateQueries({ queryKey: ["expenses", p] });
           qc.invalidateQueries({ queryKey: ["stats", p] });
           qc.invalidateQueries({ queryKey: ["vendors", p] });
+          qc.invalidateQueries({ queryKey: ["income", p] });
+          qc.invalidateQueries({ queryKey: ["sources", p] });
+          qc.invalidateQueries({ queryKey: ["income-stats", p] });
         }
         qc.invalidateQueries({ queryKey: ["projects"] });
       }

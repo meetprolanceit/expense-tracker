@@ -9,6 +9,8 @@ import { Vendor } from "@/models/Vendor";
 import { Category } from "@/models/Category";
 import { Invite } from "@/models/Invite";
 import { ActivityLog } from "@/models/ActivityLog";
+import { Income } from "@/models/Income";
+import { FundSource } from "@/models/FundSource";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -56,6 +58,8 @@ export const DELETE = handler(async (_req: Request, { params }: Ctx) => {
     Category.deleteMany({ projectId: pid }),
     Invite.deleteMany({ projectId: pid }),
     ActivityLog.deleteMany({ projectId: pid }),
+    Income.deleteMany({ projectId: pid }),
+    FundSource.deleteMany({ projectId: pid }),
   ]);
   await Project.deleteOne({ _id: pid });
   return json({ ok: true });

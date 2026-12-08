@@ -8,16 +8,18 @@ import {
   BarChart3,
   ChevronDown,
   CloudOff,
+  HandCoins,
   Home,
   LayoutDashboard,
   List,
+  Menu,
   Plus,
   RefreshCw,
   Settings,
   Store,
   Wallet,
 } from "lucide-react";
-import { Button, Spinner, cn } from "@/components/ui";
+import { Button, Dialog, Spinner, cn } from "@/components/ui";
 import { useProject } from "@/lib/client/hooks";
 import { useSync } from "@/components/sync-manager";
 import { api } from "@/lib/client/api";
@@ -26,20 +28,21 @@ import type { ProjectListItem } from "@/lib/client/types";
 const NAV = [
   { href: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "expenses", label: "Expenses", icon: List },
+  { href: "income", label: "Money received", icon: HandCoins },
   { href: "vendors", label: "Vendors", icon: Store },
   { href: "budget", label: "Budget", icon: Wallet },
   { href: "reports", label: "Reports", icon: BarChart3 },
   { href: "settings", label: "Settings", icon: Settings },
 ];
 
-// Mobile bottom nav: 5 slots, the centre one is the big Add button.
+// Mobile bottom nav: 5 slots, the centre one is the big Add button; "More" opens the rest.
 const MOBILE = [
   { href: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "expenses", label: "Expenses", icon: List },
   null,
-  { href: "reports", label: "Reports", icon: BarChart3 },
-  { href: "settings", label: "Settings", icon: Settings },
+  { href: "income", label: "Income", icon: HandCoins },
 ];
+const MORE = NAV.filter((n) => !["dashboard", "expenses", "income"].includes(n.href));
 
 function SyncBadge() {
   const { pending, online, syncing, syncNow } = useSync();
@@ -106,6 +109,8 @@ export function ProjectShell({ projectId, children }: { projectId: string; child
   const { data, error, can } = useProject(projectId);
   const base = `/p/${projectId}`;
   const isActive = (href: string) => pathname.startsWith(`${base}/${href}`) && !pathname.startsWith(`${base}/expenses/new`);
+  const onIncome = pathname.startsWith(`${base}/income`) && can("createIncome");
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     // Not a member (or project deleted): go back to the list.
@@ -123,8 +128,13 @@ export function ProjectShell({ projectId, children }: { projectId: string; child
           <span className="font-semibold">House Expenses</span>
         </Link>
         {can("createExpense") && (
-          <Button className="mb-4" onClick={() => router.push(`${base}/expenses/new`)}>
+          <Button className="mb-2" onClick={() => router.push(`${base}/expenses/new`)}>
             <Plus className="h-5 w-5" /> Add expense
+          </Button>
+        )}
+        {can("createIncome") && (
+          <Button variant="outline" className="mb-4" onClick={() => router.push(`${base}/income/new`)}>
+            <HandCoins className="h-5 w-5" /> Add money received
           </Button>
         )}
         <nav className="space-y-1">
@@ -167,10 +177,14 @@ export function ProjectShell({ projectId, children }: { projectId: string; child
             ) : (
               <div key={i} className="flex items-center justify-center">
                 {can("createExpense") ? (
+                  // On the income pages the big + adds money received; everywhere else, an expense.
                   <Link
-                    href={`${base}/expenses/new`}
-                    aria-label="Add expense"
-                    className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background"
+                    href={onIncome ? `${base}/income/new` : `${base}/expenses/new`}
+                    aria-label={onIncome ? "Add money received" : "Add expense"}
+                    className={cn(
+                      "-mt-6 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-lg ring-4 ring-background",
+                      onIncome ? "bg-green-600" : "bg-primary text-primary-foreground",
+                    )}
                   >
                     <Plus className="h-7 w-7" />
                   </Link>
@@ -182,8 +196,29 @@ export function ProjectShell({ projectId, children }: { projectId: string; child
               </div>
             ),
           )}
+          <button
+            onClick={() => setMoreOpen(true)}
+            className={cn("flex flex-col items-center justify-center gap-0.5 text-[11px]", MORE.some((m) => isActive(m.href)) ? "text-primary" : "text-muted-foreground")}
+          >
+            <Menu className="h-5 w-5" /> More
+          </button>
         </div>
       </nav>
+
+      <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
+        <div className="grid grid-cols-2 gap-2">
+          {MORE.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={`${base}/${href}`}
+              onClick={() => setMoreOpen(false)}
+              className={cn("flex items-center gap-3 rounded-2xl border p-4", isActive(href) && "border-primary bg-primary-soft")}
+            >
+              <Icon className="h-5 w-5" /> {label}
+            </Link>
+          ))}
+        </div>
+      </Dialog>
     </div>
   );
 }

@@ -13,10 +13,20 @@ export function onPendingChange(cb: () => void) {
 
 /** Saves an expense on the device; it is uploaded by syncAll() when the connection returns. */
 export async function enqueueExpense(projectId: string, payload: Record<string, unknown> & { clientId: string }) {
+  await enqueue("expense", projectId, payload);
+}
+
+/** Saves a money-received entry on the device, synced the same way as expenses. */
+export async function enqueueIncome(projectId: string, payload: Record<string, unknown> & { clientId: string }) {
+  await enqueue("income", projectId, payload);
+}
+
+async function enqueue(kind: "expense" | "income", projectId: string, payload: Record<string, unknown> & { clientId: string }) {
   const db = await getDB();
   await db.put("pending-expenses", {
     clientId: payload.clientId,
     projectId,
+    kind,
     payload,
     createdAt: Date.now(),
     attempts: 0,
@@ -62,15 +72,21 @@ async function doSync(): Promise<SyncResult> {
   if (!all.length) return result;
 
   const db = await getDB();
-  const byProject = new Map<string, PendingExpense[]>();
-  for (const p of all) byProject.set(p.projectId, [...(byProject.get(p.projectId) ?? []), p]);
+  // One batch per project and kind: expenses and income go to different endpoints.
+  const groups = new Map<string, PendingExpense[]>();
+  for (const p of all) {
+    const key = `${p.projectId}|${p.kind ?? "expense"}`;
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
 
-  for (const [projectId, items] of byProject) {
+  for (const [key, items] of groups) {
+    const [projectId, kind] = key.split("|");
+    const endpoint = kind === "income" ? "income" : "expenses";
     for (let i = 0; i < items.length; i += 100) {
       const batch = items.slice(i, i + 100);
       let res: Response;
       try {
-        res = await fetch(`/api/projects/${projectId}/expenses/sync`, {
+        res = await fetch(`/api/projects/${projectId}/${endpoint}/sync`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ expenses: batch.map((b) => b.payload) }),

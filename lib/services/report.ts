@@ -6,7 +6,18 @@ import type { ProjectDoc } from "@/models/Project";
 import { buildExpenseQuery } from "./expenses";
 import { categoriesForProject } from "./categories";
 import type { ExpenseFilter } from "@/lib/validations/expense";
-import { PAYMENT_MODE_LABELS, STATUS_LABELS, type PaymentMode, type ExpenseStatus } from "@/lib/constants";
+import { Income } from "@/models/Income";
+import { FundSource } from "@/models/FundSource";
+import {
+  INCOME_STATUS_LABELS,
+  PAYMENT_MODE_LABELS,
+  SOURCE_TYPE_LABELS,
+  STATUS_LABELS,
+  type ExpenseStatus,
+  type IncomeStatus,
+  type PaymentMode,
+  type SourceType,
+} from "@/lib/constants";
 
 export type ReportRow = {
   date: Date;
@@ -32,7 +43,60 @@ export type ReportData = {
   categoryTotals: { name: string; amount: number; count: number }[];
   total: number;
   paid: number;
+  /** Money received in the same date range; only on reports not narrowed by expense-only filters. */
+  income?: IncomeReport;
 };
+
+export type IncomeReport = {
+  rows: { date: Date; title: string; source: string; sourceType: string; mode: string; chequeNumber: string; reference: string; status: string; receivedBy: string; amount: number; notes: string }[];
+  bySource: { name: string; type: string; received: number; pending: number; count: number }[];
+  received: number;
+  pending: number;
+};
+
+/** Every income entry in a date range, flattened for Excel/PDF, with people-wise totals from the same rows. */
+export async function buildIncomeReport(project: HydratedDocument<ProjectDoc>, f: { from?: Date; to?: Date }): Promise<IncomeReport> {
+  const q: Record<string, unknown> = { projectId: project._id, isDeleted: false };
+  if (f.from || f.to) q.date = { ...(f.from ? { $gte: f.from } : {}), ...(f.to ? { $lte: f.to } : {}) };
+  const entries = await Income.find(q).sort({ date: 1, createdAt: 1 }).lean();
+  const [sources, users] = await Promise.all([
+    FundSource.find({ projectId: project._id }).lean(),
+    User.find({ _id: { $in: [...new Set(entries.map((e) => String(e.receivedBy)))] } }).select("name").lean(),
+  ]);
+  const src = new Map(sources.map((s) => [String(s._id), s]));
+  const userName = new Map(users.map((u) => [String(u._id), u.name]));
+  const rows = entries.map((e) => {
+    const s = src.get(String(e.sourceId));
+    return {
+      date: e.date,
+      title: e.title,
+      source: s?.name ?? "Unknown",
+      sourceType: SOURCE_TYPE_LABELS[(s?.type ?? "other") as SourceType],
+      mode: PAYMENT_MODE_LABELS[e.mode as PaymentMode] ?? e.mode ?? "",
+      chequeNumber: e.chequeNumber ?? "",
+      reference: e.reference ?? "",
+      status: INCOME_STATUS_LABELS[e.status as IncomeStatus] ?? e.status ?? "",
+      receivedBy: userName.get(String(e.receivedBy)) ?? "",
+      amount: e.amount,
+      notes: e.notes ?? "",
+      _received: e.status === "received",
+    };
+  });
+  const by = new Map<string, { name: string; type: string; received: number; pending: number; count: number }>();
+  for (const r of rows) {
+    const b = by.get(r.source) ?? { name: r.source, type: r.sourceType, received: 0, pending: 0, count: 0 };
+    if (r._received) b.received += r.amount;
+    else b.pending += r.amount;
+    b.count++;
+    by.set(r.source, b);
+  }
+  return {
+    rows: rows.map(({ _received, ...r }) => (void _received, r)),
+    bySource: [...by.values()].sort((a, b) => b.received - a.received),
+    received: rows.filter((r) => r._received).reduce((a, r) => a + r.amount, 0),
+    pending: rows.filter((r) => !r._received).reduce((a, r) => a + r.amount, 0),
+  };
+}
 
 /** Loads every expense matching the filters, flattened for Excel/PDF. Totals come from the same rows. */
 export async function buildReport(project: HydratedDocument<ProjectDoc>, f: Partial<ExpenseFilter>): Promise<ReportData> {

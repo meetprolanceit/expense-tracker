@@ -70,3 +70,22 @@ export const DEFAULT_CATEGORIES: { name: string; icon: string; color: string }[]
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const ALLOWED_UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"];
+
+/* ---------- Income (money received) ---------- */
+
+export const SOURCE_TYPES = ["loan", "person", "own", "other"] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
+export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
+  loan: "Bank / housing loan",
+  person: "Family / friend",
+  own: "Own savings",
+  other: "Other",
+};
+
+/** received = money is in hand (cash, transfer, cleared cheque); pending = cheque not yet cleared or promised. */
+export const INCOME_STATUSES = ["received", "pending"] as const;
+export type IncomeStatus = (typeof INCOME_STATUSES)[number];
+export const INCOME_STATUS_LABELS: Record<IncomeStatus, string> = {
+  received: "Received",
+  pending: "Pending / not cleared",
+};
