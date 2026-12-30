@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -7,13 +8,18 @@ import { formatDistanceToNow } from "date-fns";
 import { CalendarDays, IndianRupee, PiggyBank, Plus, Wallet } from "lucide-react";
 import { Button, Card, CardTitle, EmptyState, Skeleton } from "@/components/ui";
 import { BudgetBar } from "@/components/dashboard/budget-bar";
-import { CategoryDonut, MonthlyBar, RankedBars } from "@/components/dashboard/charts";
 import { ExpenseCard } from "@/components/expense/expense-card";
 import { MoneySummary } from "@/components/income/money-summary";
 import { useProject } from "@/lib/client/hooks";
 import { api } from "@/lib/client/api";
 import type { Activity, StatsResponse } from "@/lib/client/types";
 import { formatMoney, percentUsed } from "@/lib/money";
+
+// The chart library is large; load it after the numbers are on screen.
+const chartLoading = () => <Skeleton className="h-56 w-full" />;
+const CategoryDonut = dynamic(() => import("@/components/dashboard/charts").then((m) => m.CategoryDonut), { ssr: false, loading: chartLoading });
+const MonthlyBar = dynamic(() => import("@/components/dashboard/charts").then((m) => m.MonthlyBar), { ssr: false, loading: chartLoading });
+const RankedBars = dynamic(() => import("@/components/dashboard/charts").then((m) => m.RankedBars), { ssr: false, loading: chartLoading });
 
 const ENTITY_LABEL: Record<string, string> = { income: "money received", source: "person / loan", member: "" };
 const ACTION_LABEL: Record<string, string> = { created: "added", role_changed: "changed role of" };

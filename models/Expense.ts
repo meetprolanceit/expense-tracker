@@ -35,7 +35,7 @@ const ExpenseSchema = new Schema(
   { timestamps: true },
 );
 
-ExpenseSchema.index({ projectId: 1, date: -1 });
+ExpenseSchema.index({ projectId: 1, isDeleted: 1, date: -1, createdAt: -1 });
 ExpenseSchema.index({ projectId: 1, categoryId: 1 });
 ExpenseSchema.index({ projectId: 1, paidBy: 1 });
 ExpenseSchema.index({ clientId: 1 }, { unique: true });

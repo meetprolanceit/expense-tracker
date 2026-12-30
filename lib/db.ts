@@ -12,7 +12,11 @@ export async function connectDB() {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("MONGODB_URI is not set. Add it to .env.local.");
   if (!cached.promise) {
-    cached.promise = mongoose.connect(uri, { bufferCommands: false, maxPoolSize: 10 });
+    cached.promise = mongoose.connect(uri, {
+      bufferCommands: false,
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 8000, // fail fast with a clear error instead of hanging for 30s
+    });
   }
   try {
     cached.conn = await cached.promise;

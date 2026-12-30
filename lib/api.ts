@@ -46,9 +46,9 @@ export function handler<A extends unknown[]>(fn: (...args: A) => Promise<Respons
 
 /** Step 1 of every route: the caller must be logged in. */
 export async function requireUser() {
-  const session = await auth();
+  // Open the DB connection while the session is being read, instead of one after the other.
+  const [session] = await Promise.all([auth(), connectDB()]);
   if (!session?.user?.id) fail(401, "Please log in");
-  await connectDB();
   return { id: session!.user.id, name: session!.user.name ?? "", email: session!.user.email ?? "" };
 }
 

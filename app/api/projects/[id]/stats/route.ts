@@ -14,12 +14,13 @@ export const GET = handler(async (req: Request, { params }: Ctx) => {
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const hasFilters = Object.keys(sp).some((k) => !["recent"].includes(k));
   const match = hasFilters ? await buildExpenseQuery(project._id, expenseFilterSchema.parse(sp)) : undefined;
-  const stats = await computeStats(project, match);
-
-  const recent = await Expense.find({ projectId: project._id, isDeleted: false })
-    .sort({ date: -1, createdAt: -1 })
-    .limit(Number(sp.recent) || 8)
-    .lean();
+  const [stats, recent] = await Promise.all([
+    computeStats(project, match),
+    Expense.find({ projectId: project._id, isDeleted: false })
+      .sort({ date: -1, createdAt: -1 })
+      .limit(Number(sp.recent) || 8)
+      .lean(),
+  ]);
   const users = await User.find({ _id: { $in: recent.map((r) => r.paidBy) } }).select("name").lean();
   const names = new Map(users.map((u) => [String(u._id), u.name]));
 

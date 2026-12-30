@@ -30,7 +30,7 @@ const IncomeSchema = new Schema(
   { timestamps: true },
 );
 
-IncomeSchema.index({ projectId: 1, date: -1 });
+IncomeSchema.index({ projectId: 1, isDeleted: 1, date: -1 });
 IncomeSchema.index({ projectId: 1, sourceId: 1 });
 IncomeSchema.index({ clientId: 1 }, { unique: true });
 

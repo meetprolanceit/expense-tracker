@@ -12,6 +12,11 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Keep visited pages in the client router cache, so going back and forth is instant.
+    staleTimes: { dynamic: 60, static: 300 },
+    optimizePackageImports: ["lucide-react", "date-fns", "recharts"],
+  },
   serverExternalPackages: ["@react-pdf/renderer", "exceljs", "mongoose"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],

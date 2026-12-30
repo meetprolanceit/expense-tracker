@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   ChevronDown,
@@ -22,7 +22,7 @@ import {
 import { Button, Dialog, Spinner, cn } from "@/components/ui";
 import { useProject } from "@/lib/client/hooks";
 import { useSync } from "@/components/sync-manager";
-import { api } from "@/lib/client/api";
+import { api, qs } from "@/lib/client/api";
 import type { ProjectListItem } from "@/lib/client/types";
 
 const NAV = [
@@ -103,10 +103,48 @@ function ProjectSwitcher({ projectId, name }: { projectId: string; name?: string
   );
 }
 
+/**
+ * Once the project is open, quietly load the data behind the main tabs and warm their routes,
+ * so switching pages shows content at once instead of a spinner. Fresh data is not refetched.
+ */
+function usePrefetchProject(projectId: string, ready: boolean) {
+  const qc = useQueryClient();
+  const router = useRouter();
+  useEffect(() => {
+    if (!ready) return;
+    const base = `/api/projects/${projectId}`;
+    const run = () => {
+      const get = <T,>(key: unknown[], url: string) => qc.prefetchQuery({ queryKey: key, queryFn: () => api<T>(url) });
+      void get(["stats", projectId], `${base}/stats`);
+      void get(["income-stats", projectId], `${base}/income/stats`);
+      void get(["vendors", projectId], `${base}/vendors`);
+      void get(["sources", projectId], `${base}/sources`);
+      void get(["activity", projectId], `${base}/activity?limit=10`);
+      // Same key and first page as the Expenses list with no filters.
+      void qc.prefetchInfiniteQuery({
+        queryKey: ["expenses", projectId, {}],
+        queryFn: ({ pageParam }) => api<{ page: number; pages: number }>(`${base}/expenses${qs({ page: pageParam, limit: 50 })}`),
+        initialPageParam: 1,
+        getNextPageParam: (last: { page: number; pages: number }) => (last.page < last.pages ? last.page + 1 : undefined),
+      });
+      for (const n of NAV) router.prefetch(`/p/${projectId}/${n.href}`);
+    };
+    // Let the current page finish its own requests first.
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(run);
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(run, 300);
+    return () => clearTimeout(t);
+  }, [projectId, ready, qc, router]);
+}
+
 export function ProjectShell({ projectId, children }: { projectId: string; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { data, error, can } = useProject(projectId);
+  usePrefetchProject(projectId, !!data);
   const base = `/p/${projectId}`;
   const isActive = (href: string) => pathname.startsWith(`${base}/${href}`) && !pathname.startsWith(`${base}/expenses/new`);
   const onIncome = pathname.startsWith(`${base}/income`) && can("createIncome");

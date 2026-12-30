@@ -28,7 +28,10 @@ export async function computeStats(project: HydratedDocument<ProjectDoc>, match?
   const monthKey = currentMonthKey();
   const monthExpr = { $dateToString: { format: "%Y-%m", date: "$date", timezone: APP_TIMEZONE } };
 
-  const [agg] = await Expense.aggregate([
+  const memberIds = project.members.map((m) => m.userId);
+  // The aggregate and the lookups it does not depend on run at the same time.
+  const [[agg], categories, memberUsers] = await Promise.all([
+    Expense.aggregate([
     { $match: base },
     {
       $facet: {
@@ -64,21 +67,24 @@ export async function computeStats(project: HydratedDocument<ProjectDoc>, match?
         ],
       },
     },
+    ]),
+    categoriesForProject(projectId),
+    User.find({ _id: { $in: memberIds } }).select("name email image").lean(),
   ]);
 
-  const categories = await categoriesForProject(projectId);
   const catMap = new Map(categories.map((c) => [String(c._id), c]));
   const catBudget = new Map((project.categoryBudgets ?? []).map((b) => [String(b.categoryId), b.amount ?? 0]));
   const phaseBudget = new Map((project.phaseBudgets ?? []).map((b) => [b.phase!, b.amount ?? 0]));
 
-  const memberIds = project.members.map((m) => m.userId);
-  const users = await User.find({ _id: { $in: [...memberIds, ...agg.byMember.map((m: { _id: unknown }) => m._id)] } })
-    .select("name email image")
-    .lean();
-  const userMap = new Map(users.map((u) => [String(u._id), u]));
-
+  // Only people who paid but are no longer members need a second lookup.
+  const known = new Set(memberUsers.map((u) => String(u._id)));
+  const formerIds = agg.byMember.map((m: { _id: unknown }) => m._id).filter((id: unknown) => !known.has(String(id)));
   const vendorIds = agg.byVendor.map((v: { _id: unknown }) => v._id);
-  const vendors = await Vendor.find({ _id: { $in: vendorIds } }).select("name type").lean();
+  const [formerUsers, vendors] = await Promise.all([
+    formerIds.length ? User.find({ _id: { $in: formerIds } }).select("name email image").lean() : [],
+    vendorIds.length ? Vendor.find({ _id: { $in: vendorIds } }).select("name type").lean() : [],
+  ]);
+  const userMap = new Map([...memberUsers, ...formerUsers].map((u) => [String(u._id), u]));
   const vendorMap = new Map(vendors.map((v) => [String(v._id), v]));
 
   const totals = agg.totals[0] ?? { amount: 0, paid: 0, count: 0 };

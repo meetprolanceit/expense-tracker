@@ -12,7 +12,7 @@ export function Providers({ children }: { children: ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 30_000,
+            staleTime: 60_000, // pages reuse recent data when you switch back; changes you make refresh it at once
             gcTime: 24 * 60 * 60_000,
             refetchOnWindowFocus: true,
             networkMode: "offlineFirst", // serve cached data (and the service worker's cache) when offline
